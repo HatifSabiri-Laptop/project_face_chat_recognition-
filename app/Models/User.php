@@ -46,4 +46,18 @@ class User extends Authenticatable
             'password' => 'hashed',
         ];
     }
+    public function courses()
+    {
+        return $this->hasMany(Course::class, 'lecturer_id');
+    }
+
+    public function facialExpressionLogs()
+    {
+        return $this->hasMany(FacialExpressionLog::class);
+    }
+
+    public function chatSentimentLogs()
+    {
+        return $this->hasMany(ChatSentimentLog::class);
+    }
 }
