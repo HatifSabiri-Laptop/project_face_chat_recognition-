@@ -10,6 +10,10 @@
             <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg">
                 <div class="p-6 text-gray-900">
                     {{ __("You're logged in!") }}
+
+                    @role('admin')
+                        <p class="mt-2 font-semibold text-indigo-600">Role: Admin (full access enabled)</p>
+                    @endrole
                 </div>
             </div>
         </div>
