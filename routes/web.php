@@ -1,5 +1,5 @@
 <?php
-
+use App\Http\Controllers\Admin\UserController as AdminUserController;
 use App\Http\Controllers\CourseController;
 use App\Http\Controllers\LearningSessionController;
 use App\Http\Controllers\ProfileController;
@@ -14,11 +14,13 @@ Route::get('/dashboard', function () {
     return view('dashboard');
 })->middleware(['auth', 'verified'])->name('dashboard');
 
-Route::middleware(['auth', 'role:admin'])->group(function () {
-    Route::get('/admin', function () {
-        return 'Admin Area - Access Granted';
-    })->name('admin.dashboard');
-});
+Route::middleware(['auth', 'role:admin'])
+    ->prefix('admin')
+    ->name('admin.')
+    ->group(function () {
+        Route::get('/', fn () => redirect()->route('admin.users.index'))->name('dashboard');
+        Route::resource('users', AdminUserController::class)->except(['show']);
+    });
 
 Route::middleware(['auth', 'role:admin|lecturer'])->group(function () {
     Route::get('/analytics', [AnalyticsController::class, 'index'])->name('analytics.index');

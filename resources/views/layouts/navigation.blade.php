@@ -15,21 +15,24 @@
                     <x-nav-link :href="route('dashboard')" :active="request()->routeIs('dashboard')">
                         {{ __('Dashboard') }}
                     </x-nav-link>
+
                     @hasanyrole('admin|lecturer')
+                    <x-nav-link :href="route('analytics.index')" :active="request()->routeIs('analytics.*')">
+                        {{ __('Analytics') }}
+                    </x-nav-link>
                     <x-nav-link :href="route('courses.index')" :active="request()->routeIs('courses.*', 'sessions.*')">
                         {{ __('Courses') }}
                     </x-nav-link>
                     @endhasanyrole
-                    @hasanyrole('admin|lecturer')
-                        <x-nav-link :href="route('analytics.index')" :active="request()->routeIs('analytics.*')">
-                            {{ __('Analytics') }}
+                    @role('admin')
+                        <x-nav-link :href="route('admin.users.index')" :active="request()->routeIs('admin.users.*')">
+                            {{ __('Users') }}
                         </x-nav-link>
-                        <x-nav-link :href="route('courses.index')" :active="request()->routeIs('courses.*', 'sessions.*')">
-                            {{ __('Courses') }}
-                        </x-nav-link>
-                    @endhasanyrole
+                    @endrole
                 </div>
+                
             </div>
+
             <!-- Settings Dropdown -->
             <div class="hidden sm:flex sm:items-center sm:ms-6">
                 <x-dropdown align="right" width="48">
@@ -82,19 +85,20 @@
             <x-responsive-nav-link :href="route('dashboard')" :active="request()->routeIs('dashboard')">
                 {{ __('Dashboard') }}
             </x-responsive-nav-link>
+
             @hasanyrole('admin|lecturer')
+            <x-responsive-nav-link :href="route('analytics.index')" :active="request()->routeIs('analytics.*')">
+                {{ __('Analytics') }}
+            </x-responsive-nav-link>
             <x-responsive-nav-link :href="route('courses.index')" :active="request()->routeIs('courses.*', 'sessions.*')">
                 {{ __('Courses') }}
             </x-responsive-nav-link>
             @endhasanyrole
-            @hasanyrole('admin|lecturer')
-                <x-responsive-nav-link :href="route('analytics.index')" :active="request()->routeIs('analytics.*')">
-                    {{ __('Analytics') }}
+            @role('admin')
+                <x-responsive-nav-link :href="route('admin.users.index')" :active="request()->routeIs('admin.users.*')">
+                    {{ __('Users') }}
                 </x-responsive-nav-link>
-                <x-responsive-nav-link :href="route('courses.index')" :active="request()->routeIs('courses.*', 'sessions.*')">
-                    {{ __('Courses') }}
-                </x-responsive-nav-link>
-            @endhasanyrole
+            @endrole
         </div>
 
         <!-- Responsive Settings Options -->
