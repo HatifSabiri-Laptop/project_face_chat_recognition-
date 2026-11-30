@@ -25,12 +25,12 @@
                     </x-nav-link>
                     @endhasanyrole
                     @role('admin')
-                        <x-nav-link :href="route('admin.users.index')" :active="request()->routeIs('admin.users.*')">
-                            {{ __('Users') }}
-                        </x-nav-link>
+                    <x-nav-link :href="route('admin.users.index')" :active="request()->routeIs('admin.users.*')">
+                        {{ __('Users') }}
+                    </x-nav-link>
                     @endrole
                 </div>
-                
+
             </div>
 
             <!-- Settings Dropdown -->
@@ -95,9 +95,9 @@
             </x-responsive-nav-link>
             @endhasanyrole
             @role('admin')
-                <x-responsive-nav-link :href="route('admin.users.index')" :active="request()->routeIs('admin.users.*')">
-                    {{ __('Users') }}
-                </x-responsive-nav-link>
+            <x-responsive-nav-link :href="route('admin.users.index')" :active="request()->routeIs('admin.users.*')">
+                {{ __('Users') }}
+            </x-responsive-nav-link>
             @endrole
         </div>
 
