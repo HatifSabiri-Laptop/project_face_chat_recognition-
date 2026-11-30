@@ -9,6 +9,17 @@
                     Combined Facial Expression Recognition &amp; Chat Sentiment Analysis
                 </p>
             </div>
+
+            <div class="flex items-center gap-2 print:hidden">
+                <a href="{{ route('analytics.export', request()->only(['course_id', 'session_id'])) }}"
+                    class="inline-flex items-center px-4 py-2 bg-emerald-600 text-white text-sm font-medium rounded-md hover:bg-emerald-700">
+                    Export CSV
+                </a>
+                <button type="button" onclick="window.print()"
+                    class="inline-flex items-center px-4 py-2 bg-gray-800 text-white text-sm font-medium rounded-md hover:bg-gray-900">
+                    Print / Save PDF
+                </button>
+            </div>
         </div>
     </x-slot>
 
@@ -17,7 +28,7 @@
 
             <!-- Filters -->
             <form method="GET" action="{{ route('analytics.index') }}"
-                class="bg-white p-4 shadow-sm sm:rounded-lg flex flex-col sm:flex-row gap-4 items-end">
+                class="bg-white p-4 shadow-sm sm:rounded-lg flex flex-col sm:flex-row gap-4 items-end print:hidden">
                 <div class="w-full sm:w-1/3">
                     <label for="course_id" class="block text-xs font-semibold uppercase text-gray-600">Course</label>
                     <select id="course_id" name="course_id" onchange="this.form.submit()"
@@ -29,6 +40,7 @@
                         </option>
                         @endforeach
                     </select>
+
                 </div>
 
                 <div class="w-full sm:w-1/3">

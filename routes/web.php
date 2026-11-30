@@ -27,6 +27,7 @@ Route::middleware(['auth', 'role:admin'])
 
 Route::middleware(['auth', 'role:admin|lecturer'])->group(function () {
     Route::get('/analytics', [AnalyticsController::class, 'index'])->name('analytics.index');
+    Route::get('/analytics/export', [AnalyticsController::class, 'export'])->name('analytics.export');
     Route::resource('courses', CourseController::class);
     Route::resource('courses.sessions', LearningSessionController::class)
         ->shallow()

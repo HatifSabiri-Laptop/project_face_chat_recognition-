@@ -1,7 +1,8 @@
 <?php
 
 namespace App\Http\Controllers;
-
+use Illuminate\Support\Carbon;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 use App\Models\ChatSentimentLog;
 use App\Models\Course;
 use App\Models\FacialExpressionLog;
@@ -156,6 +157,106 @@ class AnalyticsController extends Controller
             'trendChatScores' => $trendChatScores,
             'negativeChats' => $negativeChats,
             'negativeFaces' => $negativeFaces,
+        ]);
+    }
+    public function export(Request $request): StreamedResponse
+    {
+        $user = $request->user();
+
+        $allowedCourseIds = Course::query()
+            ->when(! $user->hasRole('admin'), fn ($q) => $q->where('lecturer_id', $user->id))
+            ->pluck('id');
+
+        $selectedCourseId = $request->integer('course_id') ?: null;
+        if ($selectedCourseId && ! $allowedCourseIds->contains($selectedCourseId)) {
+            $selectedCourseId = null;
+        }
+
+        $sessions = LearningSession::query()
+            ->whereIn('course_id', $selectedCourseId ? [$selectedCourseId] : $allowedCourseIds)
+            ->orderBy('started_at')
+            ->get();
+
+        $selectedSessionId = $request->integer('session_id') ?: null;
+        if ($selectedSessionId && ! $sessions->pluck('id')->contains($selectedSessionId)) {
+            $selectedSessionId = null;
+        }
+
+        $targetSessionIds = $selectedSessionId
+            ? collect([$selectedSessionId])
+            : $sessions->pluck('id');
+
+        $faceLogs = FacialExpressionLog::with(['user', 'learningSession.course'])
+            ->whereIn('learning_session_id', $targetSessionIds)
+            ->orderBy('recorded_at')
+            ->get();
+
+        $chatLogs = ChatSentimentLog::with(['user', 'learningSession.course'])
+            ->whereIn('learning_session_id', $targetSessionIds)
+            ->orderBy('sent_at')
+            ->get();
+
+        $rows = collect();
+
+        foreach ($faceLogs as $log) {
+            $rows->push([
+                'timestamp' => Carbon::parse($log->recorded_at)->format('Y-m-d H:i:s'),
+                'course_code' => $log->learningSession->course->code,
+                'session_title' => $log->learningSession->title,
+                'session_status' => ucfirst($log->learningSession->status),
+                'modality' => 'Facial Expression',
+                'student_name' => $log->user->name,
+                'student_email' => $log->user->email,
+                'label' => ucfirst($log->emotion),
+                'confidence' => number_format($log->confidence * 100, 1) . '%',
+                'message' => '-',
+            ]);
+        }
+
+        foreach ($chatLogs as $log) {
+            $rows->push([
+                'timestamp' => Carbon::parse($log->sent_at)->format('Y-m-d H:i:s'),
+                'course_code' => $log->learningSession->course->code,
+                'session_title' => $log->learningSession->title,
+                'session_status' => ucfirst($log->learningSession->status),
+                'modality' => 'Chat Sentiment',
+                'student_name' => $log->user->name,
+                'student_email' => $log->user->email,
+                'label' => ucfirst($log->sentiment),
+                'confidence' => number_format($log->confidence * 100, 1) . '%',
+                'message' => $log->message,
+            ]);
+        }
+
+        $sortedRows = $rows->sortBy('timestamp')->values();
+        $filename = 'bimodal-analytics-' . now()->format('Y-m-d_His') . '.csv';
+
+        return response()->streamDownload(function () use ($sortedRows) {
+            $handle = fopen('php://output', 'w');
+
+            // UTF-8 BOM so Excel displays characters cleanly
+            fwrite($handle, "\xEF\xBB\xBF");
+
+            fputcsv($handle, [
+                'Timestamp',
+                'Course Code',
+                'Session Title',
+                'Session Status',
+                'Modality',
+                'Student Name',
+                'Student Email',
+                'Detected Label',
+                'Confidence',
+                'Chat Message',
+            ]);
+
+            foreach ($sortedRows as $row) {
+                fputcsv($handle, array_values($row));
+            }
+
+            fclose($handle);
+        }, $filename, [
+            'Content-Type' => 'text/csv; charset=UTF-8',
         ]);
     }
 }
