@@ -29,6 +29,11 @@
                         {{ __('Users') }}
                     </x-nav-link>
                     @endrole
+                    @role('student')
+                        <x-nav-link :href="route('classroom.index')" :active="request()->routeIs('classroom.*')">
+                            {{ __('Classroom') }}
+                        </x-nav-link>
+                    @endrole
                 </div>
 
             </div>
@@ -98,6 +103,11 @@
             <x-responsive-nav-link :href="route('admin.users.index')" :active="request()->routeIs('admin.users.*')">
                 {{ __('Users') }}
             </x-responsive-nav-link>
+            @endrole
+            @role('student')
+                <x-responsive-nav-link :href="route('classroom.index')" :active="request()->routeIs('classroom.*')">
+                    {{ __('Classroom') }}
+                </x-responsive-nav-link>
             @endrole
         </div>
 

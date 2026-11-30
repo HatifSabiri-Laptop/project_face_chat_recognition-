@@ -1,9 +1,12 @@
 <?php
+
 use App\Http\Controllers\Admin\UserController as AdminUserController;
+
 use App\Http\Controllers\CourseController;
 use App\Http\Controllers\LearningSessionController;
 use App\Http\Controllers\ProfileController;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\StudentClassroomController;
 use App\Http\Controllers\AnalyticsController;
 
 Route::get('/', function () {
@@ -18,7 +21,7 @@ Route::middleware(['auth', 'role:admin'])
     ->prefix('admin')
     ->name('admin.')
     ->group(function () {
-        Route::get('/', fn () => redirect()->route('admin.users.index'))->name('dashboard');
+        Route::get('/', fn() => redirect()->route('admin.users.index'))->name('dashboard');
         Route::resource('users', AdminUserController::class)->except(['show']);
     });
 
@@ -29,7 +32,15 @@ Route::middleware(['auth', 'role:admin|lecturer'])->group(function () {
         ->shallow()
         ->except(['index']);
 });
-
+Route::middleware(['auth', 'role:student'])
+    ->prefix('classroom')
+    ->name('classroom.')
+    ->group(function () {
+        Route::get('/', [StudentClassroomController::class, 'index'])->name('index');
+        Route::get('/sessions/{session}', [StudentClassroomController::class, 'show'])->name('sessions.show');
+        Route::post('/sessions/{session}/chat', [StudentClassroomController::class, 'storeChat'])->name('sessions.chat');
+        Route::post('/sessions/{session}/face', [StudentClassroomController::class, 'storeFace'])->name('sessions.face');
+    });
 Route::middleware('auth')->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
