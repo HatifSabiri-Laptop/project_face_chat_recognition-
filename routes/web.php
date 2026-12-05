@@ -1,7 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\UserController as AdminUserController;
-
+use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\CourseController;
 use App\Http\Controllers\LiveMonitorController;
 use App\Http\Controllers\LearningSessionController;
@@ -14,9 +14,9 @@ Route::get('/', function () {
     return view('welcome');
 });
 
-Route::get('/dashboard', function () {
-    return view('dashboard');
-})->middleware(['auth', 'verified'])->name('dashboard');
+Route::get('/dashboard', [DashboardController::class, 'index'])
+    ->middleware(['auth', 'verified'])
+    ->name('dashboard');
 
 Route::middleware(['auth', 'role:admin'])
     ->prefix('admin')
