@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admin\UserController as AdminUserController;
 
 use App\Http\Controllers\CourseController;
+use App\Http\Controllers\LiveMonitorController;
 use App\Http\Controllers\LearningSessionController;
 use App\Http\Controllers\ProfileController;
 use Illuminate\Support\Facades\Route;
@@ -28,6 +29,12 @@ Route::middleware(['auth', 'role:admin'])
 Route::middleware(['auth', 'role:admin|lecturer'])->group(function () {
     Route::get('/analytics', [AnalyticsController::class, 'index'])->name('analytics.index');
     Route::get('/analytics/export', [AnalyticsController::class, 'export'])->name('analytics.export');
+
+    Route::get('/live-monitor/{session?}', [LiveMonitorController::class, 'index'])->name('live-monitor.index');
+    Route::post('/live-monitor/{session}/face', [LiveMonitorController::class, 'storeFace'])->name('live-monitor.face');
+    Route::post('/live-monitor/{session}/chat', [LiveMonitorController::class, 'storeChat'])->name('live-monitor.chat');
+    Route::get('/live-monitor/{session}/stats', [LiveMonitorController::class, 'stats'])->name('live-monitor.stats');
+
     Route::resource('courses', CourseController::class);
     Route::resource('courses.sessions', LearningSessionController::class)
         ->shallow()

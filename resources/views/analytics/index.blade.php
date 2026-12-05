@@ -13,6 +13,10 @@
             <div class="flex items-center gap-2 print:hidden">
                 <a href="{{ route('analytics.export', request()->only(['course_id', 'session_id'])) }}"
                     class="inline-flex items-center px-4 py-2 bg-emerald-600 text-white text-sm font-medium rounded-md hover:bg-emerald-700">
+                    <button id="toggle-auto-refresh" type="button"
+                        class="inline-flex items-center px-3 py-2 bg-gray-100 text-gray-700 text-sm font-medium rounded-md hover:bg-gray-200">
+                    Live Refresh: Off
+                </button>
                     Export CSV
                 </a>
                 <button type="button" onclick="window.print()"
@@ -260,5 +264,32 @@
             }
         });
     </script>
+<script>
+        (function () {
+            const btn = document.getElementById('toggle-auto-refresh');
+            if (!btn) return;
+            const KEY = 'analytics_auto_refresh';
+            let timer = null;
 
+            function sync() {
+                const on = sessionStorage.getItem(KEY) === '1';
+                btn.textContent = on ? 'Live Refresh: On (5s)' : 'Live Refresh: Off';
+                btn.className = on
+                    ? 'inline-flex items-center px-3 py-2 bg-indigo-600 text-white text-sm font-medium rounded-md hover:bg-indigo-700'
+                    : 'inline-flex items-center px-3 py-2 bg-gray-100 text-gray-700 text-sm font-medium rounded-md hover:bg-gray-200';
+
+                if (timer) clearInterval(timer);
+                if (on) {
+                    timer = setInterval(() => window.location.reload(), 5000);
+                }
+            }
+
+            btn.addEventListener('click', () => {
+                sessionStorage.setItem(KEY, sessionStorage.getItem(KEY) === '1' ? '0' : '1');
+                sync();
+            });
+
+            sync();
+        })();
+    </script>
 </x-app-layout>
