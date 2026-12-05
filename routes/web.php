@@ -30,11 +30,9 @@ Route::middleware(['auth', 'role:admin|lecturer'])->group(function () {
     Route::get('/analytics', [AnalyticsController::class, 'index'])->name('analytics.index');
     Route::get('/analytics/export', [AnalyticsController::class, 'export'])->name('analytics.export');
 
-    Route::get('/live-monitor/{session?}', [LiveMonitorController::class, 'index'])->name('live-monitor.index');
-    Route::post('/live-monitor/{session}/face', [LiveMonitorController::class, 'storeFace'])->name('live-monitor.face');
+  Route::get('/live-monitor/{session?}', [LiveMonitorController::class, 'index'])->name('live-monitor.index');
     Route::post('/live-monitor/{session}/chat', [LiveMonitorController::class, 'storeChat'])->name('live-monitor.chat');
     Route::get('/live-monitor/{session}/stats', [LiveMonitorController::class, 'stats'])->name('live-monitor.stats');
-
     Route::resource('courses', CourseController::class);
     Route::resource('courses.sessions', LearningSessionController::class)
         ->shallow()

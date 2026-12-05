@@ -24,10 +24,14 @@ class DashboardController extends Controller
                 ->get();
 
             $recentNegativeChats = ChatSentimentLog::with(['user', 'learningSession'])
+                ->whereHas('user', fn ($q) => $q->role('student'))
                 ->where('sentiment', 'negative')
                 ->orderByDesc('sent_at')
                 ->take(5)
                 ->get();
+
+            $studentFaceLogs = FacialExpressionLog::whereHas('user', fn ($q) => $q->role('student'))->count();
+            $studentChatLogs = ChatSentimentLog::whereHas('user', fn ($q) => $q->role('student'))->count();
 
             return view('dashboard', [
                 'role' => 'admin',
@@ -35,9 +39,9 @@ class DashboardController extends Controller
                     'users' => User::count(),
                     'courses' => Course::count(),
                     'active_sessions' => LearningSession::where('status', 'active')->count(),
-                    'total_logs' => FacialExpressionLog::count() + ChatSentimentLog::count(),
-                    'face_logs' => FacialExpressionLog::count(),
-                    'chat_logs' => ChatSentimentLog::count(),
+                    'total_logs' => $studentFaceLogs + $studentChatLogs,
+                    'face_logs' => $studentFaceLogs,
+                    'chat_logs' => $studentChatLogs,
                 ],
                 'activeSessions' => $activeSessions,
                 'recentNegativeChats' => $recentNegativeChats,
@@ -62,11 +66,20 @@ class DashboardController extends Controller
                 ->get();
 
             $recentNegativeChats = ChatSentimentLog::with(['user', 'learningSession'])
+                ->whereHas('user', fn ($q) => $q->role('student'))
                 ->whereIn('learning_session_id', $sessionIds)
                 ->where('sentiment', 'negative')
                 ->orderByDesc('sent_at')
                 ->take(5)
                 ->get();
+
+            $studentFaceLogs = FacialExpressionLog::whereHas('user', fn ($q) => $q->role('student'))
+                ->whereIn('learning_session_id', $sessionIds)
+                ->count();
+
+            $studentChatLogs = ChatSentimentLog::whereHas('user', fn ($q) => $q->role('student'))
+                ->whereIn('learning_session_id', $sessionIds)
+                ->count();
 
             return view('dashboard', [
                 'role' => 'lecturer',
@@ -75,8 +88,8 @@ class DashboardController extends Controller
                     'active_sessions' => LearningSession::whereIn('course_id', $courseIds)
                         ->where('status', 'active')
                         ->count(),
-                    'face_logs' => FacialExpressionLog::whereIn('learning_session_id', $sessionIds)->count(),
-                    'chat_logs' => ChatSentimentLog::whereIn('learning_session_id', $sessionIds)->count(),
+                    'face_logs' => $studentFaceLogs,
+                    'chat_logs' => $studentChatLogs,
                 ],
                 'courses' => $courses,
                 'activeSessions' => $activeSessions,

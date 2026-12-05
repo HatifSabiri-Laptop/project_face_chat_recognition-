@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Models\Course;
 use App\Models\LearningSession;
-use App\Services\ChatSentimentAnalyzer;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -27,6 +26,8 @@ class LiveMonitorController extends Controller
         'neutral' => 0.60,
         'negative' => 0.15,
     ];
+
+    private const NEGATIVE_EMOTIONS = ['sad', 'angry', 'fear', 'disgust'];
 
     public function index(Request $request, ?LearningSession $session = null): View
     {
@@ -54,29 +55,9 @@ class LiveMonitorController extends Controller
         return view('live-monitor.index', compact('activeSessions', 'session', 'initialStats'));
     }
 
-    public function storeFace(Request $request, LearningSession $session): JsonResponse
-    {
-        $this->authorizeSession($request, $session);
-
-        $validated = $request->validate([
-            'emotion' => ['required', 'string', 'in:happy,neutral,surprised,sad,angry,fear,disgust'],
-            'confidence' => ['required', 'numeric', 'between:0,1'],
-        ]);
-
-        $log = $session->facialExpressionLogs()->create([
-            'user_id' => $request->user()->id,
-            'emotion' => $validated['emotion'],
-            'confidence' => $validated['confidence'],
-            'recorded_at' => now(),
-        ]);
-
-        return response()->json([
-            'message' => 'Facial expression logged.',
-            'log' => $log,
-            'stats' => $this->buildSessionStats($session),
-        ], 201);
-    }
-
+    /**
+     * Save a lecturer/admin announcement or reply without counting it in student sentiment metrics.
+     */
     public function storeChat(Request $request, LearningSession $session): JsonResponse
     {
         $this->authorizeSession($request, $session);
@@ -85,24 +66,23 @@ class LiveMonitorController extends Controller
             'message' => ['required', 'string', 'max:1000'],
         ]);
 
-     [$sentiment, $confidence] = (new ChatSentimentAnalyzer())->analyze($validated['message']);
-
         $log = $session->chatSentimentLogs()->create([
             'user_id' => $request->user()->id,
             'message' => $validated['message'],
-            'sentiment' => $sentiment,
-            'confidence' => $confidence,
+            'sentiment' => 'neutral',
+            'confidence' => 1.0000,
             'sent_at' => now(),
         ]);
 
         return response()->json([
-            'message' => 'Chat sentiment logged.',
+            'message' => 'Reply sent.',
             'log' => [
                 'id' => $log->id,
                 'user_name' => $request->user()->name,
+                'is_staff' => true,
                 'message' => $log->message,
                 'sentiment' => $log->sentiment,
-                'confidence' => round($log->confidence * 100, 1),
+                'confidence' => 100.0,
                 'time' => Carbon::parse($log->sent_at)->format('H:i:s'),
             ],
             'stats' => $this->buildSessionStats($session),
@@ -127,15 +107,31 @@ class LiveMonitorController extends Controller
 
     private function buildSessionStats(LearningSession $session): array
     {
-        $faceLogs = $session->facialExpressionLogs()->with('user')->get();
-        $chatLogs = $session->chatSentimentLogs()->with('user')->orderByDesc('sent_at')->get();
+        // Strictly filter engagement metrics to students only
+        $studentFaceLogs = $session->facialExpressionLogs()
+            ->with('user')
+            ->whereHas('user', fn ($q) => $q->role('student'))
+            ->get();
 
-        $faceScore = $faceLogs->isNotEmpty()
-            ? $faceLogs->avg(fn ($l) => self::FACE_WEIGHTS[$l->emotion] ?? 0.5) * 100
+        $studentChatLogs = $session->chatSentimentLogs()
+            ->with('user')
+            ->whereHas('user', fn ($q) => $q->role('student'))
+            ->orderByDesc('sent_at')
+            ->get();
+
+        // Full chat feed includes lecturer replies (tagged separately in UI)
+        $allRecentChats = $session->chatSentimentLogs()
+            ->with(['user.roles'])
+            ->orderByDesc('sent_at')
+            ->take(25)
+            ->get();
+
+        $faceScore = $studentFaceLogs->isNotEmpty()
+            ? $studentFaceLogs->avg(fn ($l) => self::FACE_WEIGHTS[$l->emotion] ?? 0.5) * 100
             : null;
 
-        $chatScore = $chatLogs->isNotEmpty()
-            ? $chatLogs->avg(fn ($l) => self::CHAT_WEIGHTS[$l->sentiment] ?? 0.5) * 100
+        $chatScore = $studentChatLogs->isNotEmpty()
+            ? $studentChatLogs->avg(fn ($l) => self::CHAT_WEIGHTS[$l->sentiment] ?? 0.5) * 100
             : null;
 
         if ($faceScore !== null && $chatScore !== null) {
@@ -150,41 +146,71 @@ class LiveMonitorController extends Controller
 
         $emotionLabels = ['happy', 'neutral', 'surprised', 'sad', 'angry', 'fear', 'disgust'];
         $emotionCounts = [];
-        $groupedEmotions = $faceLogs->countBy('emotion');
+        $groupedEmotions = $studentFaceLogs->countBy('emotion');
         foreach ($emotionLabels as $label) {
             $emotionCounts[$label] = (int) $groupedEmotions->get($label, 0);
         }
 
         $sentimentLabels = ['positive', 'neutral', 'negative'];
         $sentimentCounts = [];
-        $groupedSentiments = $chatLogs->countBy('sentiment');
+        $groupedSentiments = $studentChatLogs->countBy('sentiment');
         foreach ($sentimentLabels as $label) {
             $sentimentCounts[$label] = (int) $groupedSentiments->get($label, 0);
         }
 
-        $recentChats = $chatLogs->take(20)->reverse()->values()->map(fn ($chat) => [
-            'id' => $chat->id,
-            'user_name' => $chat->user->name,
-            'message' => $chat->message,
-            'sentiment' => $chat->sentiment,
-            'confidence' => round($chat->confidence * 100, 1),
-            'time' => Carbon::parse($chat->sent_at)->format('H:i:s'),
-        ]);
+        // Per-student latest live status cards
+        $studentStatuses = $studentFaceLogs
+            ->groupBy('user_id')
+            ->map(function ($logs) {
+                $latest = $logs->sortByDesc('recorded_at')->first();
+                $recordedAt = Carbon::parse($latest->recorded_at);
+                $isOnline = $recordedAt->greaterThanOrEqualTo(now()->subSeconds(60));
+
+                return [
+                    'user_id' => $latest->user_id,
+                    'user_name' => $latest->user->name,
+                    'emotion' => $latest->emotion,
+                    'confidence' => round($latest->confidence * 100, 1),
+                    'total_logs' => $logs->count(),
+                    'is_online' => $isOnline,
+                    'is_alert' => in_array($latest->emotion, self::NEGATIVE_EMOTIONS, true),
+                    'last_seen' => $recordedAt->diffForHumans(),
+                    'timestamp' => $recordedAt->timestamp,
+                ];
+            })
+            ->sortByDesc(fn ($s) => [$s['is_online'] ? 1 : 0, $s['is_alert'] ? 1 : 0, $s['timestamp']])
+            ->values();
+
+        $onlineCount = $studentStatuses->where('is_online', true)->count();
+        $alertCount = $studentStatuses->where('is_alert', true)->count();
+
+        $recentChats = $allRecentChats->reverse()->values()->map(function ($chat) {
+            $isStaff = ! $chat->user->hasRole('student');
+
+            return [
+                'id' => $chat->id,
+                'user_name' => $chat->user->name,
+                'is_staff' => $isStaff,
+                'message' => $chat->message,
+                'sentiment' => $chat->sentiment,
+                'confidence' => round($chat->confidence * 100, 1),
+                'time' => Carbon::parse($chat->sent_at)->format('H:i:s'),
+            ];
+        });
 
         return [
             'bimodal_score' => $bimodalScore,
             'face_score' => $faceScore !== null ? round($faceScore, 1) : 0.0,
             'chat_score' => $chatScore !== null ? round($chatScore, 1) : 0.0,
-            'total_face_logs' => $faceLogs->count(),
-            'total_chat_logs' => $chatLogs->count(),
+            'total_face_logs' => $studentFaceLogs->count(),
+            'total_chat_logs' => $studentChatLogs->count(),
+            'students_monitored' => $studentStatuses->count(),
+            'students_online' => $onlineCount,
+            'students_alert' => $alertCount,
             'emotions' => $emotionCounts,
             'sentiments' => $sentimentCounts,
+            'student_statuses' => $studentStatuses,
             'recent_chats' => $recentChats,
         ];
     }
-
-    /**
-     * @return array{0: string, 1: float}
-     */
-
 }

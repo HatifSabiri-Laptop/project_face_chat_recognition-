@@ -30,20 +30,17 @@
                     </x-nav-link>
                     @endrole
                     @role('student')
-                        <x-nav-link :href="route('classroom.index')" :active="request()->routeIs('classroom.*')">
-                            {{ __('Classroom') }}
-                        </x-nav-link>
+                    <x-nav-link :href="route('classroom.index')" :active="request()->routeIs('classroom.*')">
+                        {{ __('Classroom') }}
+                    </x-nav-link>
                     @endrole
                     @hasanyrole('admin|lecturer')
-                        <x-nav-link :href="route('analytics.index')" :active="request()->routeIs('analytics.*')">
-                            {{ __('Analytics') }}
-                        </x-nav-link>
-                        <x-nav-link :href="route('live-monitor.index')" :active="request()->routeIs('live-monitor.*')">
-                            {{ __('Live Monitor') }}
-                        </x-nav-link>
-                        <x-nav-link :href="route('courses.index')" :active="request()->routeIs('courses.*', 'sessions.*')">
-                            {{ __('Courses') }}
-                        </x-nav-link>
+
+                    <x-nav-link :href="route('live-monitor.index')" :active="request()->routeIs('live-monitor.*')">
+                        {{ __('Live Monitor') }}
+                    </x-nav-link>
+
+
                     @endhasanyrole
                 </div>
 
@@ -116,20 +113,20 @@
             </x-responsive-nav-link>
             @endrole
             @role('student')
-                <x-responsive-nav-link :href="route('classroom.index')" :active="request()->routeIs('classroom.*')">
-                    {{ __('Classroom') }}
-                </x-responsive-nav-link>
+            <x-responsive-nav-link :href="route('classroom.index')" :active="request()->routeIs('classroom.*')">
+                {{ __('Classroom') }}
+            </x-responsive-nav-link>
             @endrole
             @hasanyrole('admin|lecturer')
-                <x-responsive-nav-link :href="route('analytics.index')" :active="request()->routeIs('analytics.*')">
-                    {{ __('Analytics') }}
-                </x-responsive-nav-link>
-                <x-responsive-nav-link :href="route('live-monitor.index')" :active="request()->routeIs('live-monitor.*')">
-                    {{ __('Live Monitor') }}
-                </x-responsive-nav-link>
-                <x-responsive-nav-link :href="route('courses.index')" :active="request()->routeIs('courses.*', 'sessions.*')">
-                    {{ __('Courses') }}
-                </x-responsive-nav-link>
+            <x-responsive-nav-link :href="route('analytics.index')" :active="request()->routeIs('analytics.*')">
+                {{ __('Analytics') }}
+            </x-responsive-nav-link>
+            <x-responsive-nav-link :href="route('live-monitor.index')" :active="request()->routeIs('live-monitor.*')">
+                {{ __('Live Monitor') }}
+            </x-responsive-nav-link>
+            <x-responsive-nav-link :href="route('courses.index')" :active="request()->routeIs('courses.*', 'sessions.*')">
+                {{ __('Courses') }}
+            </x-responsive-nav-link>
             @endhasanyrole
         </div>
 
