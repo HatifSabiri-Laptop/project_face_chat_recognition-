@@ -45,7 +45,9 @@ Route::middleware(['auth', 'role:student'])
         Route::get('/', [StudentClassroomController::class, 'index'])->name('index');
         Route::get('/sessions/{session}', [StudentClassroomController::class, 'show'])->name('sessions.show');
         Route::post('/sessions/{session}/chat', [StudentClassroomController::class, 'storeChat'])->name('sessions.chat');
+        Route::get('/sessions/{session}/chats', [StudentClassroomController::class, 'chats'])->name('sessions.chats');
         Route::post('/sessions/{session}/face', [StudentClassroomController::class, 'storeFace'])->name('sessions.face');
+        Route::post('/sessions/{session}/camera-off', [StudentClassroomController::class, 'cameraOff'])->name('sessions.camera-off');
     });
 Route::middleware('auth')->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
