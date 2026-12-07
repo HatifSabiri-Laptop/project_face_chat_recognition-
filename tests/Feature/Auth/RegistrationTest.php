@@ -3,6 +3,8 @@
 namespace Tests\Feature\Auth;
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Spatie\Permission\Models\Role;
+use Spatie\Permission\PermissionRegistrar;
 use Tests\TestCase;
 
 class RegistrationTest extends TestCase
@@ -18,6 +20,9 @@ class RegistrationTest extends TestCase
 
     public function test_new_users_can_register(): void
     {
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+        Role::firstOrCreate(['name' => 'student']);
+
         $response = $this->post('/register', [
             'name' => 'Test User',
             'email' => 'test@example.com',

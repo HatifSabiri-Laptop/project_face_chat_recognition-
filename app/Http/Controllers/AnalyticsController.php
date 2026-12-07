@@ -1,6 +1,7 @@
 <?php
 
 namespace App\Http\Controllers;
+
 use Illuminate\Support\Carbon;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use App\Models\ChatSentimentLog;
@@ -33,7 +34,7 @@ class AnalyticsController extends Controller
         $user = $request->user();
 
         $courses = Course::query()
-            ->when(! $user->hasRole('admin'), fn ($q) => $q->where('lecturer_id', $user->id))
+            ->when(! $user->hasRole('admin'), fn($q) => $q->where('lecturer_id', $user->id))
             ->orderBy('code')
             ->get();
 
@@ -60,29 +61,31 @@ class AnalyticsController extends Controller
 
         $faceLogs = FacialExpressionLog::with(['user', 'learningSession'])
             ->whereIn('learning_session_id', $targetSessionIds)
+            ->whereHas('user', fn($q) => $q->role('student'))
             ->get();
 
         $chatLogs = ChatSentimentLog::with(['user', 'learningSession'])
             ->whereIn('learning_session_id', $targetSessionIds)
+            ->whereHas('user', fn($q) => $q->role('student'))
             ->get();
 
         // Emotion counts (ordered consistently for charts)
         $emotionLabels = ['happy', 'neutral', 'surprised', 'sad', 'angry', 'fear', 'disgust'];
         $emotionCountsMap = $faceLogs->countBy('emotion');
-        $emotionData = collect($emotionLabels)->map(fn ($e) => $emotionCountsMap->get($e, 0))->values();
+        $emotionData = collect($emotionLabels)->map(fn($e) => $emotionCountsMap->get($e, 0))->values();
 
         // Sentiment counts
         $sentimentLabels = ['positive', 'neutral', 'negative'];
         $sentimentCountsMap = $chatLogs->countBy('sentiment');
-        $sentimentData = collect($sentimentLabels)->map(fn ($s) => $sentimentCountsMap->get($s, 0))->values();
+        $sentimentData = collect($sentimentLabels)->map(fn($s) => $sentimentCountsMap->get($s, 0))->values();
 
         // Weighted Bimodal Engagement Score (0 - 100%)
         $faceScore = $faceLogs->isNotEmpty()
-            ? $faceLogs->avg(fn ($log) => self::FACE_WEIGHTS[$log->emotion] ?? 0.5) * 100
+            ? $faceLogs->avg(fn($log) => self::FACE_WEIGHTS[$log->emotion] ?? 0.5) * 100
             : null;
 
         $chatScore = $chatLogs->isNotEmpty()
-            ? $chatLogs->avg(fn ($log) => self::CHAT_WEIGHTS[$log->sentiment] ?? 0.5) * 100
+            ? $chatLogs->avg(fn($log) => self::CHAT_WEIGHTS[$log->sentiment] ?? 0.5) * 100
             : null;
 
         if ($faceScore !== null && $chatScore !== null) {
@@ -95,8 +98,11 @@ class AnalyticsController extends Controller
             $bimodalScore = 0.0;
         }
 
-        // Per-session trend comparison
-        $sessionsForTrend = LearningSession::with(['facialExpressionLogs', 'chatSentimentLogs'])
+        // Per-session trend comparison (students only)
+        $sessionsForTrend = LearningSession::with([
+            'facialExpressionLogs' => fn($q) => $q->whereHas('user', fn($u) => $u->role('student')),
+            'chatSentimentLogs' => fn($q) => $q->whereHas('user', fn($u) => $u->role('student')),
+        ])
             ->whereIn('id', $sessions->pluck('id'))
             ->orderBy('started_at')
             ->get();
@@ -109,11 +115,11 @@ class AnalyticsController extends Controller
             $trendLabels[] = str($session->title)->limit(24)->toString();
 
             $sFace = $session->facialExpressionLogs->isNotEmpty()
-                ? round($session->facialExpressionLogs->avg(fn ($l) => self::FACE_WEIGHTS[$l->emotion] ?? 0.5) * 100, 1)
+                ? round($session->facialExpressionLogs->avg(fn($l) => self::FACE_WEIGHTS[$l->emotion] ?? 0.5) * 100, 1)
                 : 0;
 
             $sChat = $session->chatSentimentLogs->isNotEmpty()
-                ? round($session->chatSentimentLogs->avg(fn ($l) => self::CHAT_WEIGHTS[$l->sentiment] ?? 0.5) * 100, 1)
+                ? round($session->chatSentimentLogs->avg(fn($l) => self::CHAT_WEIGHTS[$l->sentiment] ?? 0.5) * 100, 1)
                 : 0;
 
             $trendFaceScores[] = $sFace;
@@ -164,7 +170,7 @@ class AnalyticsController extends Controller
         $user = $request->user();
 
         $allowedCourseIds = Course::query()
-            ->when(! $user->hasRole('admin'), fn ($q) => $q->where('lecturer_id', $user->id))
+            ->when(! $user->hasRole('admin'), fn($q) => $q->where('lecturer_id', $user->id))
             ->pluck('id');
 
         $selectedCourseId = $request->integer('course_id') ?: null;
@@ -188,11 +194,13 @@ class AnalyticsController extends Controller
 
         $faceLogs = FacialExpressionLog::with(['user', 'learningSession.course'])
             ->whereIn('learning_session_id', $targetSessionIds)
+            ->whereHas('user', fn($q) => $q->role('student'))
             ->orderBy('recorded_at')
             ->get();
 
         $chatLogs = ChatSentimentLog::with(['user', 'learningSession.course'])
             ->whereIn('learning_session_id', $targetSessionIds)
+            ->whereHas('user', fn($q) => $q->role('student'))
             ->orderBy('sent_at')
             ->get();
 
