@@ -7,6 +7,7 @@ use App\Models\LearningSession;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 class LiveMonitorController extends Controller
@@ -56,7 +57,7 @@ class LiveMonitorController extends Controller
     }
 
     /**
-     * Save a lecturer/admin announcement or reply without counting it in student sentiment metrics.
+     * Save a lecturer/admin announcement or targeted reply without counting it in student sentiment metrics.
      */
     public function storeChat(Request $request, LearningSession $session): JsonResponse
     {
@@ -64,10 +65,19 @@ class LiveMonitorController extends Controller
 
         $validated = $request->validate([
             'message' => ['required', 'string', 'max:1000'],
+            'reply_to_id' => ['nullable', 'integer', 'exists:chat_sentiment_logs,id'],
         ]);
+
+        $parentChat = null;
+        if (! empty($validated['reply_to_id'])) {
+            $parentChat = $session->chatSentimentLogs()
+                ->with('user')
+                ->find($validated['reply_to_id']);
+        }
 
         $log = $session->chatSentimentLogs()->create([
             'user_id' => $request->user()->id,
+            'reply_to_id' => $parentChat?->id,
             'message' => $validated['message'],
             'sentiment' => 'neutral',
             'confidence' => 1.0000,
@@ -84,6 +94,11 @@ class LiveMonitorController extends Controller
                 'sentiment' => $log->sentiment,
                 'confidence' => 100.0,
                 'time' => Carbon::parse($log->sent_at)->format('H:i:s'),
+                'reply_to' => $parentChat ? [
+                    'id' => $parentChat->id,
+                    'user_name' => $parentChat->user?->name ?? 'Student',
+                    'message' => Str::limit($parentChat->message, 90),
+                ] : null,
             ],
             'stats' => $this->buildSessionStats($session),
         ], 201);
@@ -107,7 +122,6 @@ class LiveMonitorController extends Controller
 
     private function buildSessionStats(LearningSession $session): array
     {
-        // Strictly filter engagement metrics to students only
         $studentFaceLogs = $session->facialExpressionLogs()
             ->with('user')
             ->whereHas('user', fn ($q) => $q->role('student'))
@@ -119,9 +133,8 @@ class LiveMonitorController extends Controller
             ->orderByDesc('sent_at')
             ->get();
 
-        // Full chat feed includes lecturer replies (tagged separately in UI)
         $allRecentChats = $session->chatSentimentLogs()
-            ->with(['user.roles'])
+            ->with(['user.roles', 'replyTo.user'])
             ->orderByDesc('sent_at')
             ->take(25)
             ->get();
@@ -158,7 +171,6 @@ class LiveMonitorController extends Controller
             $sentimentCounts[$label] = (int) $groupedSentiments->get($label, 0);
         }
 
-        // Per-student latest live status cards
         $studentStatuses = $studentFaceLogs
             ->groupBy('user_id')
             ->map(function ($logs) {
@@ -195,6 +207,11 @@ class LiveMonitorController extends Controller
                 'sentiment' => $chat->sentiment,
                 'confidence' => round($chat->confidence * 100, 1),
                 'time' => Carbon::parse($chat->sent_at)->format('H:i:s'),
+                'reply_to' => $chat->replyTo ? [
+                    'id' => $chat->replyTo->id,
+                    'user_name' => $chat->replyTo->user?->name ?? 'Student',
+                    'message' => Str::limit($chat->replyTo->message, 90),
+                ] : null,
             ];
         });
 

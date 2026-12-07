@@ -13,6 +13,7 @@ class ChatSentimentLog extends Model
     protected $fillable = [
         'learning_session_id',
         'user_id',
+        'reply_to_id',
         'message',
         'sentiment',
         'confidence',
@@ -35,5 +36,10 @@ class ChatSentimentLog extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function replyTo(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'reply_to_id');
     }
 }
