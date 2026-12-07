@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use Illuminate\Support\Facades\Cache;
 use App\Models\Course;
 use App\Models\LearningSession;
 use Illuminate\Http\JsonResponse;
@@ -35,7 +36,7 @@ class LiveMonitorController extends Controller
         $user = $request->user();
 
         $allowedCourseIds = Course::query()
-            ->when(! $user->hasRole('admin'), fn ($q) => $q->where('lecturer_id', $user->id))
+            ->when(! $user->hasRole('admin'), fn($q) => $q->where('lecturer_id', $user->id))
             ->pluck('id');
 
         $activeSessions = LearningSession::with('course')
@@ -124,12 +125,12 @@ class LiveMonitorController extends Controller
     {
         $studentFaceLogs = $session->facialExpressionLogs()
             ->with('user')
-            ->whereHas('user', fn ($q) => $q->role('student'))
+            ->whereHas('user', fn($q) => $q->role('student'))
             ->get();
 
         $studentChatLogs = $session->chatSentimentLogs()
             ->with('user')
-            ->whereHas('user', fn ($q) => $q->role('student'))
+            ->whereHas('user', fn($q) => $q->role('student'))
             ->orderByDesc('sent_at')
             ->get();
 
@@ -140,11 +141,11 @@ class LiveMonitorController extends Controller
             ->get();
 
         $faceScore = $studentFaceLogs->isNotEmpty()
-            ? $studentFaceLogs->avg(fn ($l) => self::FACE_WEIGHTS[$l->emotion] ?? 0.5) * 100
+            ? $studentFaceLogs->avg(fn($l) => self::FACE_WEIGHTS[$l->emotion] ?? 0.5) * 100
             : null;
 
         $chatScore = $studentChatLogs->isNotEmpty()
-            ? $studentChatLogs->avg(fn ($l) => self::CHAT_WEIGHTS[$l->sentiment] ?? 0.5) * 100
+            ? $studentChatLogs->avg(fn($l) => self::CHAT_WEIGHTS[$l->sentiment] ?? 0.5) * 100
             : null;
 
         if ($faceScore !== null && $chatScore !== null) {
@@ -171,26 +172,24 @@ class LiveMonitorController extends Controller
             $sentimentCounts[$label] = (int) $groupedSentiments->get($label, 0);
         }
 
-        $studentStatuses = $studentFaceLogs
+       $studentStatuses =$studentFaceLogs
             ->groupBy('user_id')
-            ->map(function ($logs) {
-                $latest = $logs->sortByDesc('recorded_at')->first();
-                $recordedAt = Carbon::parse($latest->recorded_at);
-                $isOnline = $recordedAt->greaterThanOrEqualTo(now()->subSeconds(60));
+            ->map(function ($logs) use ($session) {$latest = $logs->sortByDesc('recorded_at')->first();$recordedAt = Carbon::parse($latest->recorded_at);$camOffAt = (int) Cache::get("session_{$session->id}_cam_off_{$latest->user_id}", 0);
+                $explicitlyStopped = $camOffAt >=$recordedAt->timestamp;
+                $isOnline = ! $explicitlyStopped &&$recordedAt->greaterThanOrEqualTo(now()->subSeconds(8));
 
                 return [
                     'user_id' => $latest->user_id,
                     'user_name' => $latest->user->name,
                     'emotion' => $latest->emotion,
-                    'confidence' => round($latest->confidence * 100, 1),
-                    'total_logs' => $logs->count(),
+                    'confidence' => round($latest->confidence * 100, 1), 'total_logs' =>$logs->count(),
                     'is_online' => $isOnline,
-                    'is_alert' => in_array($latest->emotion, self::NEGATIVE_EMOTIONS, true),
-                    'last_seen' => $recordedAt->diffForHumans(),
+                    'is_alert' => $isOnline && in_array($latest->emotion, self::NEGATIVE_EMOTIONS, true),
+                    'last_seen' => $isOnline ? $recordedAt->diffForHumans() : 'Camera off',
                     'timestamp' => $recordedAt->timestamp,
                 ];
             })
-            ->sortByDesc(fn ($s) => [$s['is_online'] ? 1 : 0, $s['is_alert'] ? 1 : 0, $s['timestamp']])
+            ->sortByDesc(fn($s) => [$s['is_online'] ? 1 : 0, $s['is_alert'] ? 1 : 0, $s['timestamp']])
             ->values();
 
         $onlineCount = $studentStatuses->where('is_online', true)->count();
