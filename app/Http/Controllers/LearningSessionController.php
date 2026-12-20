@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\StoreLearningSessionRequest;
+use App\Http\Requests\UpdateLearningSessionRequest;
 use App\Models\Course;
 use App\Models\LearningSession;
 use App\Models\User;
@@ -18,18 +20,9 @@ class LearningSessionController extends Controller
         return view('sessions.create', compact('course'));
     }
 
-    public function store(Request $request, Course $course): RedirectResponse
+    public function store(StoreLearningSessionRequest $request, Course $course): RedirectResponse
     {
-        $this->authorizeCourseAccess($request->user(), $course);
-
-        $validated = $request->validate([
-            'title' => ['required', 'string', 'max:150'],
-            'started_at' => ['nullable', 'date'],
-            'ended_at' => ['nullable', 'date', 'after_or_equal:started_at'],
-            'status' => ['required', 'in:scheduled,active,completed'],
-        ]);
-
-        $course->learningSessions()->create($validated);
+        $course->learningSessions()->create($request->validated());
 
         return redirect()->route('courses.show', $course)->with('success', 'Learning session created.');
     }
@@ -55,19 +48,9 @@ class LearningSessionController extends Controller
         return view('sessions.edit', compact('session'));
     }
 
-    public function update(Request $request, LearningSession $session): RedirectResponse
+    public function update(UpdateLearningSessionRequest $request, LearningSession $session): RedirectResponse
     {
-        $session->load('course');
-        $this->authorizeCourseAccess($request->user(), $session->course);
-
-        $validated = $request->validate([
-            'title' => ['required', 'string', 'max:150'],
-            'started_at' => ['nullable', 'date'],
-            'ended_at' => ['nullable', 'date', 'after_or_equal:started_at'],
-            'status' => ['required', 'in:scheduled,active,completed'],
-        ]);
-
-        $session->update($validated);
+        $session->update($request->validated());
 
         return redirect()->route('courses.show', $session->course)->with('success', 'Learning session updated.');
     }
@@ -76,6 +59,11 @@ class LearningSessionController extends Controller
     {
         $session->load('course');
         $this->authorizeCourseAccess($request->user(), $session->course);
+
+        if ($session->status === 'active') {
+            return redirect()->route('courses.show', $session->course)
+                ->with('error', 'Cannot delete an active learning session. Mark it completed first.');
+        }
 
         $course = $session->course;
         $session->delete();

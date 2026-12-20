@@ -28,6 +28,12 @@
                 </div>
             @endif
 
+            @if (session('error'))
+                <div class="p-4 bg-red-50 border border-red-200 text-red-800 rounded-md text-sm">
+                    {{ session('error') }}
+                </div>
+            @endif
+
             @if ($course->description)
                 <div class="bg-white p-6 shadow-sm sm:rounded-lg text-sm text-gray-700">
                     {{ $course->description }}

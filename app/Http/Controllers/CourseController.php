@@ -7,20 +7,30 @@ use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
+use App\Http\Requests\StoreCourseRequest;
+use App\Http\Requests\UpdateCourseRequest;
 
 class CourseController extends Controller
 {
     public function index(Request $request): View
     {
         $user = $request->user();
+        $search = trim((string) $request->query('search', ''));
 
         $courses = Course::with('lecturer')
             ->withCount('learningSessions')
-            ->when(! $user->hasRole('admin'), fn ($q) => $q->where('lecturer_id', $user->id))
+            ->when(! $user->hasRole('admin'), fn($q) => $q->where('lecturer_id', $user->id))
+            ->when($search !== '', function ($query) use ($search) {
+                $query->where(function ($q) use ($search) {
+                    $q->where('code', 'like', "%{$search}%")
+                        ->orWhere('title', 'like', "%{$search}%");
+                });
+            })
             ->latest()
-            ->get();
+            ->paginate(10)
+            ->withQueryString();
 
-        return view('courses.index', compact('courses'));
+        return view('courses.index', compact('courses', 'search'));
     }
 
     public function create(Request $request): View
@@ -32,16 +42,10 @@ class CourseController extends Controller
         return view('courses.create', compact('lecturers'));
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(StoreCourseRequest $request): RedirectResponse
     {
         $isAdmin = $request->user()->hasRole('admin');
-
-        $validated = $request->validate([
-            'code' => ['required', 'string', 'max:50', 'unique:courses,code'],
-            'title' => ['required', 'string', 'max:150'],
-            'description' => ['nullable', 'string'],
-            'lecturer_id' => $isAdmin ? ['required', 'exists:users,id'] : ['nullable'],
-        ]);
+        $validated = $request->validated();
 
         Course::create([
             'code' => $validated['code'],
@@ -52,14 +56,13 @@ class CourseController extends Controller
 
         return redirect()->route('courses.index')->with('success', 'Course created successfully.');
     }
-
     public function show(Request $request, Course $course): View
     {
         $this->authorizeCourseAccess($request->user(), $course);
 
         $course->load([
             'lecturer',
-            'learningSessions' => fn ($q) => $q
+            'learningSessions' => fn($q) => $q
                 ->withCount(['facialExpressionLogs', 'chatSentimentLogs'])
                 ->latest('started_at'),
         ]);
@@ -78,18 +81,10 @@ class CourseController extends Controller
         return view('courses.edit', compact('course', 'lecturers'));
     }
 
-    public function update(Request $request, Course $course): RedirectResponse
+    public function update(UpdateCourseRequest $request, Course $course): RedirectResponse
     {
-        $this->authorizeCourseAccess($request->user(), $course);
-
         $isAdmin = $request->user()->hasRole('admin');
-
-        $validated = $request->validate([
-            'code' => ['required', 'string', 'max:50', 'unique:courses,code,' . $course->id],
-            'title' => ['required', 'string', 'max:150'],
-            'description' => ['nullable', 'string'],
-            'lecturer_id' => $isAdmin ? ['required', 'exists:users,id'] : ['nullable'],
-        ]);
+        $validated = $request->validated();
 
         $course->update([
             'code' => $validated['code'],
@@ -105,11 +100,15 @@ class CourseController extends Controller
     {
         $this->authorizeCourseAccess($request->user(), $course);
 
+        if ($course->learningSessions()->where('status', 'active')->exists()) {
+            return redirect()->route('courses.index')
+                ->with('error', 'Cannot delete a course that has an active learning session.');
+        }
+
         $course->delete();
 
         return redirect()->route('courses.index')->with('success', 'Course deleted successfully.');
     }
-
     private function authorizeCourseAccess(User $user, Course $course): void
     {
         abort_if(! $user->hasRole('admin') && $course->lecturer_id !== $user->id, 403);

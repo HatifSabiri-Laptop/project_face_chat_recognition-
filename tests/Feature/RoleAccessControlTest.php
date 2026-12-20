@@ -35,6 +35,7 @@ class RoleAccessControlTest extends TestCase
 
     public function test_student_cannot_access_staff_or_admin_routes(): void
     {
+        
         $student = $this->createUserWithRole('student');
 
         $this->actingAs($student)->get('/dashboard')->assertOk();
