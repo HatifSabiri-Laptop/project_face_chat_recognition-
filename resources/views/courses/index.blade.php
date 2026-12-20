@@ -17,6 +17,40 @@
                 </div>
             @endif
 
+            @if (session('error'))
+                <div class="p-4 bg-red-50 border border-red-200 text-red-800 rounded-md text-sm">
+                    {{ session('error') }}
+                </div>
+            @endif
+
+            <div class="bg-white p-4 shadow-sm sm:rounded-lg">
+                <form method="GET" action="{{ route('courses.index') }}" class="flex flex-wrap items-center gap-3">
+                    <div class="flex-1 min-w-[240px]">
+                        <input
+                            type="text"
+                            name="search"
+                            value="{{ $search ?? request('search') }}"
+                            placeholder="Search by course code or title..."
+                            class="w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm"
+                        >
+                    </div>
+                    <button
+                        type="submit"
+                        class="inline-flex items-center px-4 py-2 bg-indigo-600 text-white text-sm font-medium rounded-md hover:bg-indigo-700"
+                    >
+                        Search
+                    </button>
+                    @if (!empty($search))
+                        <a
+                            href="{{ route('courses.index') }}"
+                            class="inline-flex items-center px-4 py-2 bg-gray-100 text-gray-700 text-sm font-medium rounded-md hover:bg-gray-200"
+                        >
+                            Reset
+                        </a>
+                    @endif
+                </form>
+            </div>
+
             <div class="bg-white shadow-sm sm:rounded-lg overflow-hidden">
                 <table class="min-w-full divide-y divide-gray-200 text-sm">
                     <thead class="bg-gray-50 text-left text-xs font-semibold text-gray-600 uppercase">
@@ -52,12 +86,20 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="5" class="px-6 py-8 text-center text-gray-500">No courses found yet.</td>
+                                <td colspan="5" class="px-6 py-8 text-center text-gray-500">
+                                    {{ !empty($search) ? 'No courses match "' . $search . '".' : 'No courses found yet.' }}
+                                </td>
                             </tr>
                         @endforelse
                     </tbody>
                 </table>
             </div>
+
+            @if ($courses->hasPages())
+                <div class="pt-2">
+                    {{ $courses->links() }}
+                </div>
+            @endif
         </div>
     </div>
 </x-app-layout>
