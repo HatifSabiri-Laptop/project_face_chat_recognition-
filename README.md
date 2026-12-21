@@ -53,8 +53,8 @@ Designed as a privacy-preserving companion dashboard alongside Zoom or Google Me
 
 1. **Clone the repository and install dependencies:**
    ```bash
-   git clone https://github.com/HatifSabiri-Laptop/project_face_chat_recognition-.git
-   cd face-chat-recognition
+   git clone https://github.com/HatifSabiri-Laptop/project_face_chat_recognition-.git face-chat-recognition
+  cd face-chat-recognition
    composer install
    npm install
    ```
@@ -66,7 +66,7 @@ Designed as a privacy-preserving companion dashboard alongside Zoom or Google Me
    ```
    Start MySQL in XAMPP, create a database named `face_chat_recognition`, and configure your `.env` values:
    ```env
-   APP_URL=[https://face-chat-recognition.test](https://face-chat-recognition.test)
+  APP_URL=https://face-chat-recognition.test
 
    DB_CONNECTION=mysql
    DB_HOST=127.0.0.1
@@ -140,6 +140,7 @@ Development is managed with **SourceTree** using the Gitflow branching model:
 
 ## Documentation & Demo Video
 
-- **Backlog:** `backlog.docx`
-- **Functional Testing Report:** *Dokumen Pengujian Fungsional*
-- **UAS Demo Video:** `https://drive.google.com/drive/folders/1fIEEBZeKSnl5WjIonLy4dBd0s4TJGnOV?usp=sharing
+- **Backlog:** `backlog_Sabiri_Richard_UAS Web.docx`
+- **Functional Testing Report:** `dokumen_pengujian_fungsional_2.docx`
+- **UAS Demo Video:** https://drive.google.com/drive/folders/1fIEEBZeKSnl5WjIonLy4dBd0s4TJGnOV?usp=sharing
+- **Team Members:** Mohammad Hatif Sabiri (`K3523045`), Richard Gilbert (`K3523064`)
